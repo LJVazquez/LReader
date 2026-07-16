@@ -97,9 +97,17 @@ class MainActivity : ComponentActivity() {
                         )
                     ) {
                         val viewModel: ComicViewerViewModel = viewModel()
-                        val item by viewModel.item.collectAsStateWithLifecycle()
+                        val currentPageBitmap by viewModel.currentPageBitmap.collectAsStateWithLifecycle()
+                        val currentPageIndex by viewModel.currentPageIndex.collectAsStateWithLifecycle()
+                        val totalPages by viewModel.totalPages.collectAsStateWithLifecycle()
+                        val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
                         ComicViewerScreen(
-                            item = item,
+                            getPageBitmap = viewModel::getPageBitmap,
+                            currentPageIndex = currentPageIndex,
+                            totalPages = totalPages,
+                            isLoading = isLoading,
+                            onNextPage = { viewModel.goToNextPage() },
+                            onPreviousPage = { viewModel.goToPreviousPage() },
                             onBack = { navController.popBackStack() }
                         )
                     }
