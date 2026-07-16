@@ -33,20 +33,24 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class)
 @Composable
@@ -112,75 +116,180 @@ fun ComicViewerScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .clipToBounds()
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                val startX = down.position.x
-                                var lastX = startX
-                                var consumed = false
+                ) { pageIndex ->
+                    // Per-page zoom state: resets automatically when pageIndex changes
+                    var scale by remember(pageIndex) { mutableFloatStateOf(1f) }
+                    var offsetX by remember(pageIndex) { mutableFloatStateOf(0f) }
+                    var offsetY by remember(pageIndex) { mutableFloatStateOf(0f) }
 
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Main)
-                                    val change = event.changes.firstOrNull() ?: break
-                                    if (!change.pressed) break
-                                    lastX = change.position.x
-                                    change.consume()
-                                    consumed = true
-                                }
+                    val bitmap = getPageBitmap(pageIndex)
 
-                                if (!consumed) return@awaitEachGesture
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clipToBounds()
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val startX = down.position.x
+                                    val startY = down.position.y
 
-                                val totalDrag = lastX - startX
-                                if (abs(totalDrag) < 20f) {
-                                    val height = size.height.toFloat()
-                                    if (down.position.y < height / 3f) {
-                                        showTopBar = !showTopBar
-                                    } else {
-                                        showIndicator = !showIndicator
+                                    var lastX = startX
+                                    var lastY = startY
+                                    var isPinching = false
+                                    var initialDistance = 0f
+                                    var initialScale = scale
+
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Main)
+                                        val changes = event.changes
+
+                                        if (changes.isEmpty()) break
+
+                                        if (changes.size >= 2) {
+                                            // --- Pinch-to-zoom ---
+                                            if (!isPinching) {
+                                                isPinching = true
+                                                initialDistance = distanceBetween(
+                                                    changes[0].position, changes[1].position
+                                                )
+                                                initialScale = scale
+                                            }
+
+                                            val newDist = distanceBetween(
+                                                changes[0].position, changes[1].position
+                                            )
+                                            val zoomFactor = if (initialDistance > 0f) {
+                                                newDist / initialDistance
+                                            } else 1f
+
+                                            val newScale = (initialScale * zoomFactor)
+                                                .coerceIn(1f, 5f)
+
+                                            scale = newScale
+
+                                            if (newScale <= 1f) {
+                                                offsetX = 0f
+                                                offsetY = 0f
+                                            }
+                                            // When zoomed in, the pinch centroid is kept
+                                            // visually stable because graphicsLayer's
+                                            // default transform origin is the top-left
+                                            // corner; a more advanced implementation
+                                            // would adjust offsetX/Y to center the
+                                            // pinch region.
+
+                                            changes.forEach { it.consume() }
+                                        } else if (changes.size == 1) {
+                                            val change = changes.first()
+
+                                            if (change.pressed) {
+                                                lastX = change.position.x
+                                                lastY = change.position.y
+
+                                                if (scale > 1f) {
+                                                    // --- Pan when zoomed ---
+                                                    isPinching = false
+                                                    val prevX = change.previousPosition?.x
+                                                        ?: change.position.x
+                                                    val prevY = change.previousPosition?.y
+                                                        ?: change.position.y
+                                                    val deltaX = change.position.x - prevX
+                                                    val deltaY = change.position.y - prevY
+
+                                                    val maxX = (size.width * (scale - 1)) / 2f
+                                                    val maxY = (size.height * (scale - 1)) / 2f
+                                                    offsetX = (offsetX + deltaX)
+                                                        .coerceIn(-maxX, maxX)
+                                                    offsetY = (offsetY + deltaY)
+                                                        .coerceIn(-maxY, maxY)
+                                                }
+                                                change.consume()
+                                            } else {
+                                                // Finger lifted — decide action
+                                                if (!isPinching && scale <= 1f) {
+                                                    val totalDragX = lastX - startX
+                                                    val totalDragY = lastY - startY
+
+                                                    if (abs(totalDragX) < 20f &&
+                                                        abs(totalDragY) < 20f
+                                                    ) {
+                                                        // --- Tap ---
+                                                        val height = size.height.toFloat()
+                                                        if (startY < height / 3f) {
+                                                            showTopBar = !showTopBar
+                                                        } else {
+                                                            showIndicator = !showIndicator
+                                                        }
+                                                    } else if (
+                                                        abs(totalDragX) > abs(totalDragY)
+                                                    ) {
+                                                        // --- Horizontal swipe: page nav ---
+                                                        if (totalDragX < -20f) {
+                                                            onNextPage()
+                                                        } else if (totalDragX > 20f) {
+                                                            onPreviousPage()
+                                                        }
+                                                    }
+                                                }
+                                                break
+                                            }
+                                        }
                                     }
-                                } else if (totalDrag < 0f) {
-                                    onNextPage()
-                                } else {
-                                    onPreviousPage()
                                 }
                             }
-                        }
-                ) { pageIndex ->
-                    val bitmap = getPageBitmap(pageIndex)
-                    if (bitmap != null) {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = "Página ${pageIndex + 1}",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.surface)
-                        )
-                    }
-                }
-
-                if (showIndicator) {
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 32.dp),
-                        color = Color.Black.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text(
-                            text = "Página ${currentPageIndex + 1} de $totalPages",
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
+                        if (bitmap != null) {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = "Página ${pageIndex + 1}",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer(
+                                        scaleX = scale,
+                                        scaleY = scale,
+                                        translationX = offsetX,
+                                        translationY = offsetY
+                                    ),
+                                contentScale = ContentScale.FillWidth
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(MaterialTheme.colorScheme.surface)
+                            )
+                        }
+
+                        if (showIndicator) {
+                            Surface(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 32.dp),
+                                color = Color.Black.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "Página ${currentPageIndex + 1} de $totalPages",
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Euclidean distance between two [Offset] points.
+ */
+private fun distanceBetween(a: Offset, b: Offset): Float {
+    val dx = a.x - b.x
+    val dy = a.y - b.y
+    return sqrt(dx * dx + dy * dy)
 }
 
 private enum class SlideDirection { Left, Right }
