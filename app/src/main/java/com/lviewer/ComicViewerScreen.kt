@@ -16,13 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.lviewer.data.getMockItems
+import com.lviewer.data.GridItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ComicViewerScreen(itemId: Int, onBack: () -> Unit) {
-    val item = getMockItems().find { it.id == itemId }
-
+fun ComicViewerScreen(item: GridItem?, onBack: () -> Unit) {
     if (item == null) {
         Text(
             text = "Cómic no encontrado",

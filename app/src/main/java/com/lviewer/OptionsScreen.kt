@@ -28,13 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lviewer.data.OptionItem
-import com.lviewer.data.getMockOptions
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OptionsScreen(onBack: () -> Unit) {
-    val options = getMockOptions()
+fun OptionsScreen(options: List<OptionItem>, onBack: () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
