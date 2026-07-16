@@ -1,16 +1,20 @@
 package com.lviewer.viewmodel
 
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
+import com.lviewer.LViewerApplication
 import com.lviewer.data.GridItem
-import com.lviewer.di.AppContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class ComicViewerViewModel(savedStateHandle: SavedStateHandle) : ViewModel() {
+class ComicViewerViewModel(
+    application: Application,
+    savedStateHandle: SavedStateHandle
+) : AndroidViewModel(application) {
 
-    private val repository = AppContainer.comicRepository
+    private val repository = (application as LViewerApplication).appContainer.comicRepository
 
     private val itemId: Int = savedStateHandle.get<Int>("itemId") ?: -1
 
