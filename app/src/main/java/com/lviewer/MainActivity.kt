@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,15 +23,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.lviewer.data.getMockItems
 import com.lviewer.ui.theme.LViewerTheme
-
-data class GridItem(val id: Int, val title: String, val content: String)
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,7 +46,37 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LViewerTheme {
-                LViewerScreen()
+                val navController = rememberNavController()
+                NavHost(
+                    navController = navController,
+                    startDestination = "grid"
+                ) {
+                    composable("grid") {
+                        LViewerScreen(
+                            onComicClick = { id ->
+                                navController.navigate("comicViewer/$id")
+                            },
+                            onSettingsClick = { navController.navigate("options") }
+                        )
+                    }
+                    composable(
+                        route = "comicViewer/{itemId}",
+                        arguments = listOf(
+                            navArgument("itemId") { type = NavType.IntType }
+                        )
+                    ) { backStackEntry ->
+                        val itemId = backStackEntry.arguments?.getInt("itemId") ?: -1
+                        ComicViewerScreen(
+                            itemId = itemId,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                    composable("options") {
+                        OptionsScreen(
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+                }
             }
         }
     }
@@ -46,27 +84,22 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LViewerScreen() {
-    val items = remember {
-        listOf(
-            GridItem(0, "Watchmen", "Disposición de elementos en pantalla usando componentes de Material 3."),
-            GridItem(1, "Sandman", "Paleta de colores dinámica basada en el wallpaper del dispositivo."),
-            GridItem(2, "Maus", "Configuración de fuentes y estilos de texto tipográfico."),
-            GridItem(3, "Batman: The Dark Knight Returns", "Organización del espacio y alineación de componentes."),
-            GridItem(4, "Saga", "Manejo del ciclo de vida de actividades y fragmentos."),
-            GridItem(5, "Persepolis", "Definición e implementación de temas claro y oscuro."),
-            GridItem(6, "Calvin & Hobbes", "Componentes de navegación y transiciones de pantalla."),
-            GridItem(7, "One Piece", "Persistencia de datos con almacenamiento local y remoto."),
-            GridItem(8, "Hellboy", "Gestión de dependencias con inyección manual."),
-            GridItem(9, "Asterix", "Pruebas unitarias y de integración en Android.")
-        )
-    }
+fun LViewerScreen(onComicClick: (Int) -> Unit, onSettingsClick: () -> Unit) {
+    val items = getMockItems()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("LViewer") }
+                title = { Text("LViewer") },
+                actions = {
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = "Opciones"
+                        )
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -83,7 +116,11 @@ fun LViewerScreen() {
             modifier = Modifier.fillMaxSize()
         ) {
             items(items.size) { index ->
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onComicClick(items[index].id) }
+                ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -110,6 +147,6 @@ fun LViewerScreen() {
 @Composable
 fun LViewerScreenPreview() {
     LViewerTheme {
-        LViewerScreen()
+        LViewerScreen(onComicClick = {}, onSettingsClick = {})
     }
 }
