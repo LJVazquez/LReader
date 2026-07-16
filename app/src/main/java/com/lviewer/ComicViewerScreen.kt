@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -129,6 +130,29 @@ fun ComicViewerScreen(
                             .fillMaxSize()
                             .clipToBounds()
                             .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onDoubleTap = {
+                                        val newScale = when {
+                                            scale <= 1.15f -> 1.33f
+                                            scale <= 1.50f -> 1.66f
+                                            else -> 1.0f
+                                        }
+                                        scale = newScale
+                                        if (newScale <= 1f) {
+                                            offsetX = 0f
+                                            offsetY = 0f
+                                        }
+                                    },
+                                    onTap = { tapOffset ->
+                                        if (tapOffset.y < size.height.toFloat() / 3f) {
+                                            showTopBar = !showTopBar
+                                        } else {
+                                            showIndicator = !showIndicator
+                                        }
+                                    }
+                                )
+                            }
+                            .pointerInput(Unit) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     val startX = down.position.x
@@ -172,13 +196,6 @@ fun ComicViewerScreen(
                                                 offsetX = 0f
                                                 offsetY = 0f
                                             }
-                                            // When zoomed in, the pinch centroid is kept
-                                            // visually stable because graphicsLayer's
-                                            // default transform origin is the top-left
-                                            // corner; a more advanced implementation
-                                            // would adjust offsetX/Y to center the
-                                            // pinch region.
-
                                             changes.forEach { it.consume() }
                                         } else if (changes.size == 1) {
                                             val change = changes.first()
@@ -206,31 +223,22 @@ fun ComicViewerScreen(
                                                 }
                                                 change.consume()
                                             } else {
-                                                // Finger lifted — decide action
+                                                // Finger lifted — only page navigation swipes
                                                 if (!isPinching && scale <= 1f) {
                                                     val totalDragX = lastX - startX
                                                     val totalDragY = lastY - startY
 
-                                                    if (abs(totalDragX) < 20f &&
-                                                        abs(totalDragY) < 20f
+                                                    if (
+                                                        abs(totalDragX) > abs(totalDragY) &&
+                                                        abs(totalDragX) >= 20f
                                                     ) {
-                                                        // --- Tap ---
-                                                        val height = size.height.toFloat()
-                                                        if (startY < height / 3f) {
-                                                            showTopBar = !showTopBar
-                                                        } else {
-                                                            showIndicator = !showIndicator
-                                                        }
-                                                    } else if (
-                                                        abs(totalDragX) > abs(totalDragY)
-                                                    ) {
-                                                        // --- Horizontal swipe: page nav ---
                                                         if (totalDragX < -20f) {
                                                             onNextPage()
                                                         } else if (totalDragX > 20f) {
                                                             onPreviousPage()
                                                         }
                                                     }
+                                                    // Taps handled by detectTapGestures above
                                                 }
                                                 break
                                             }
