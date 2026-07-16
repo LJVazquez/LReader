@@ -23,18 +23,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.lviewer.data.GridItem
 import com.lviewer.data.getMockItems
 import com.lviewer.ui.theme.LViewerTheme
+import com.lviewer.viewmodel.ComicViewerViewModel
+import com.lviewer.viewmodel.GridViewModel
+import com.lviewer.viewmodel.OptionsViewModel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -52,7 +59,10 @@ class MainActivity : ComponentActivity() {
                     startDestination = "grid"
                 ) {
                     composable("grid") {
+                        val viewModel: GridViewModel = viewModel()
+                        val items by viewModel.items.collectAsStateWithLifecycle()
                         LViewerScreen(
+                            items = items,
                             onComicClick = { id ->
                                 navController.navigate("comicViewer/$id")
                             },
@@ -64,15 +74,19 @@ class MainActivity : ComponentActivity() {
                         arguments = listOf(
                             navArgument("itemId") { type = NavType.IntType }
                         )
-                    ) { backStackEntry ->
-                        val itemId = backStackEntry.arguments?.getInt("itemId") ?: -1
+                    ) {
+                        val viewModel: ComicViewerViewModel = viewModel()
+                        val item by viewModel.item.collectAsStateWithLifecycle()
                         ComicViewerScreen(
-                            itemId = itemId,
+                            item = item,
                             onBack = { navController.popBackStack() }
                         )
                     }
                     composable("options") {
+                        val viewModel: OptionsViewModel = viewModel()
+                        val options by viewModel.options.collectAsStateWithLifecycle()
                         OptionsScreen(
+                            options = options,
                             onBack = { navController.popBackStack() }
                         )
                     }
@@ -84,9 +98,11 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LViewerScreen(onComicClick: (Int) -> Unit, onSettingsClick: () -> Unit) {
-    val items = getMockItems()
-
+fun LViewerScreen(
+    items: List<GridItem>,
+    onComicClick: (Int) -> Unit,
+    onSettingsClick: () -> Unit
+) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -147,6 +163,10 @@ fun LViewerScreen(onComicClick: (Int) -> Unit, onSettingsClick: () -> Unit) {
 @Composable
 fun LViewerScreenPreview() {
     LViewerTheme {
-        LViewerScreen(onComicClick = {}, onSettingsClick = {})
+        LViewerScreen(
+            items = getMockItems(),
+            onComicClick = {},
+            onSettingsClick = {}
+        )
     }
 }
