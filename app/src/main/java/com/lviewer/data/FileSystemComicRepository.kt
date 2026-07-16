@@ -3,6 +3,11 @@ package com.lviewer.data
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import com.github.junrar.Archive
+import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipInputStream
+import kotlin.math.abs
 
 class FileSystemComicRepository(
     private val contentResolver: ContentResolver
@@ -13,6 +18,7 @@ class FileSystemComicRepository(
     private var cachedItems: List<GridItem>? = null
 
     private val allowedExtensions = setOf("cbr", "cbz", "zip")
+    private val imageExtensions = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
 
     override fun getComics(): List<GridItem> {
         val cached = cachedItems
@@ -31,6 +37,83 @@ class FileSystemComicRepository(
 
     override fun getOptions(): List<OptionItem> {
         return getMockOptions()
+    }
+
+    override suspend fun extractPages(gridItem: GridItem, cacheDir: File): List<ComicPage> {
+        val uri = Uri.parse(gridItem.content)
+        val inputStream = contentResolver.openInputStream(uri) ?: return emptyList()
+        val comicHash = abs(gridItem.id).toString()
+
+        val pages = mutableListOf<ComicPage>()
+        val uriLower = uri.toString().lowercase()
+
+        when {
+            uriLower.endsWith(".cbr") || uriLower.endsWith(".rar") -> {
+                extractFromRar(inputStream, comicHash, cacheDir, pages)
+            }
+            else -> {
+                extractFromZip(inputStream, comicHash, cacheDir, pages)
+            }
+        }
+
+        return pages.sortedBy { it.index }
+    }
+
+    private fun extractFromZip(
+        inputStream: java.io.InputStream,
+        comicHash: String,
+        cacheDir: File,
+        pages: MutableList<ComicPage>
+    ) {
+        val entries = mutableListOf<Pair<String, ByteArray>>()
+
+        ZipInputStream(inputStream).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                val name = entry.name
+                if (!entry.isDirectory && isImageFile(name)) {
+                    entries.add(name to zip.readBytes())
+                }
+                entry = zip.nextEntry
+            }
+        }
+
+        entries.sortBy { it.first }
+
+        entries.forEachIndexed { index, (name, data) ->
+            val ext = name.substringAfterLast('.', "jpg")
+            val cacheFile = File(cacheDir, "${comicHash}_${String.format("%04d", index)}.$ext")
+            if (!cacheFile.exists()) {
+                cacheFile.writeBytes(data)
+            }
+            pages.add(ComicPage(index, name, cacheFile))
+        }
+    }
+
+    private fun extractFromRar(
+        inputStream: java.io.InputStream,
+        comicHash: String,
+        cacheDir: File,
+        pages: MutableList<ComicPage>
+    ) {
+        try {
+            val archive = Archive(inputStream)
+            val fileHeaders = archive.fileHeaders
+                .filter { !it.isDirectory && isImageFile(it.fileName) }
+                .sortedBy { it.fileName }
+
+            fileHeaders.forEachIndexed { index, fh ->
+                val ext = fh.fileName.substringAfterLast('.', "jpg")
+                val cacheFile = File(cacheDir, "${comicHash}_${String.format("%04d", index)}.$ext")
+                if (!cacheFile.exists()) {
+                    FileOutputStream(cacheFile).use { output ->
+                        archive.extractFile(fh, output)
+                    }
+                }
+                pages.add(ComicPage(index, fh.fileName, cacheFile))
+            }
+        } catch (_: Exception) {
+        }
     }
 
     fun scanFolder(uri: Uri): List<GridItem> {
@@ -100,5 +183,10 @@ class FileSystemComicRepository(
     private fun hasAllowedExtension(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()
         return ext in allowedExtensions
+    }
+
+    private fun isImageFile(fileName: String): Boolean {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        return ext in imageExtensions
     }
 }

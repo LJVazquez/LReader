@@ -1,6 +1,14 @@
 package com.lviewer.data
 
+import java.io.File
+
 data class GridItem(val id: Int, val title: String, val content: String)
+
+data class ComicPage(
+    val index: Int,
+    val fileName: String,
+    val cacheFile: File
+)
 
 data class OptionItem(val id: String, val icon: String, val title: String, val description: String)
 
