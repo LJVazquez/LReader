@@ -118,7 +118,6 @@ fun ComicViewerScreen(
                         .fillMaxSize()
                         .clipToBounds()
                 ) { pageIndex ->
-                    // Per-page zoom state: resets automatically when pageIndex changes
                     var scale by remember(pageIndex) { mutableFloatStateOf(1f) }
                     var offsetX by remember(pageIndex) { mutableFloatStateOf(0f) }
                     var offsetY by remember(pageIndex) { mutableFloatStateOf(0f) }
@@ -171,7 +170,6 @@ fun ComicViewerScreen(
                                         if (changes.isEmpty()) break
 
                                         if (changes.size >= 2) {
-                                            // --- Pinch-to-zoom ---
                                             if (!isPinching) {
                                                 isPinching = true
                                                 initialDistance = distanceBetween(
@@ -205,7 +203,6 @@ fun ComicViewerScreen(
                                                 lastY = change.position.y
 
                                                 if (scale > 1f) {
-                                                    // --- Pan when zoomed ---
                                                     isPinching = false
                                                     val prevX = change.previousPosition?.x
                                                         ?: change.position.x
@@ -223,7 +220,6 @@ fun ComicViewerScreen(
                                                 }
                                                 change.consume()
                                             } else {
-                                                // Finger lifted — only page navigation swipes
                                                 if (!isPinching && scale <= 1f) {
                                                     val totalDragX = lastX - startX
                                                     val totalDragY = lastY - startY
@@ -238,7 +234,6 @@ fun ComicViewerScreen(
                                                             onPreviousPage()
                                                         }
                                                     }
-                                                    // Taps handled by detectTapGestures above
                                                 }
                                                 break
                                             }
