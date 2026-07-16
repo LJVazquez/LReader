@@ -27,6 +27,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lviewer.ui.theme.LViewerTheme
 
+data class GridItem(val id: Int, val title: String, val content: String)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +44,20 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LViewerScreen() {
-    val items = remember { List(10) { it } }
+    val items = remember {
+        listOf(
+            GridItem(0, "Watchmen", "Disposición de elementos en pantalla usando componentes de Material 3."),
+            GridItem(1, "Sandman", "Paleta de colores dinámica basada en el wallpaper del dispositivo."),
+            GridItem(2, "Maus", "Configuración de fuentes y estilos de texto tipográfico."),
+            GridItem(3, "Batman: The Dark Knight Returns", "Organización del espacio y alineación de componentes."),
+            GridItem(4, "Saga", "Manejo del ciclo de vida de actividades y fragmentos."),
+            GridItem(5, "Persepolis", "Definición e implementación de temas claro y oscuro."),
+            GridItem(6, "Calvin & Hobbes", "Componentes de navegación y transiciones de pantalla."),
+            GridItem(7, "One Piece", "Persistencia de datos con almacenamiento local y remoto."),
+            GridItem(8, "Hellboy", "Gestión de dependencias con inyección manual."),
+            GridItem(9, "Asterix", "Pruebas unitarias y de integración en Android.")
+        )
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
